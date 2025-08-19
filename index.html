@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Reminder</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+
+        :root {
+            --bg-color: #f8f9fa;
+            --card-bg: #ffffff;
+            --primary-color: #007bff;
+            --primary-hover: #0056b3;
+            --secondary-color: #6c757d;
+            --text-color: #212529;
+            --subtle-text: #6c757d;
+            --border-color: #dee2e6;
+            --danger-color: #dc3545;
+            --danger-hover: #a71d2a;
+            --success-color: #28a745;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --input-bg: #fff;
+            --pulse-bg-start: #fff3cd;
+            --pulse-bg-end: #ffeeba;
+        }
+
+        html[data-theme='dark'] {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --primary-color: #3a86ff;
+            --primary-hover: #5c9eff;
+            --text-color: #e0e0e0;
+            --subtle-text: #888;
+            --border-color: #444;
+            --input-bg: #2a2a2a;
+            --shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            --pulse-bg-start: #4d3c00;
+            --pulse-bg-end: #665000;
+        }
+
+        @keyframes pulse {
+            0% { background-color: var(--pulse-bg-start); }
+            50% { background-color: var(--pulse-bg-end); }
+            100% { background-color: var(--pulse-bg-start); }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 1rem;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 550px;
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            padding: 2rem;
+            box-sizing: border-box;
+            transition: background-color 0.3s;
+        }
+
+        h1, h2 {
+            text-align: center;
+            font-weight: 700;
+            color: var(--text-color);
+        }
+        h2 { color: var(--subtle-text); font-weight: 500; margin-bottom: 1rem; }
+
+        .form-group, .settings-group { margin-bottom: 1.5rem; }
+        label { display: block; margin-bottom: 0.5rem; font-weight: 500; color: var(--subtle-text); }
+
+        input[type="text"], input[type="url"], input[type="number"], input[type="datetime-local"], select {
+            width: 100%; padding: 0.75rem; border: 1px solid var(--border-color);
+            border-radius: 8px; font-size: 1rem; box-sizing: border-box;
+            background-color: var(--input-bg); color: var(--text-color);
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        input:focus, select:focus { outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 25%, transparent); }
+
+        .button, .preset-btn, .quick-reminder-btn { cursor: pointer; border-radius: 6px; font-weight: 500; transition: background-color 0.2s, transform 0.1s; }
+        .button { width: 100%; padding: 0.85rem; background-color: var(--primary-color); color: white; border: none; }
+        .button:hover { background-color: var(--primary-hover); }
+        .button:active { transform: scale(0.98); }
+
+        .time-presets { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: -0.75rem; margin-bottom: 1.5rem; }
+        .preset-btn { flex-grow: 1; padding: 0.5rem 0.75rem; background-color: color-mix(in srgb, var(--bg-color) 50%, var(--card-bg)); color: var(--secondary-color); border: 1px solid var(--border-color); }
+        .preset-btn:hover { background-color: color-mix(in srgb, var(--bg-color) 25%, var(--card-bg)); color: var(--text-color); }
+
+        .reminder-list-container, #quick-reminders-container, #settings-container { margin-top: 2rem; }
+        .reminder-list { list-style-type: none; padding: 0; }
+        .reminder-item { display: flex; justify-content: space-between; align-items: center; padding: 1rem; background-color: var(--bg-color); border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 0.75rem; word-break: break-word; transition: background-color 0.3s; }
+        .reminder-item.ringing { animation: pulse 2s infinite; border-color: #ffc107; }
+        .reminder-item.completed .message { text-decoration: line-through; color: var(--subtle-text); }
+        .reminder-item .info { flex-grow: 1; }
+        .reminder-item .message { font-weight: 500; }
+        .reminder-item .time { font-size: 0.9rem; color: var(--subtle-text); margin-top: 0.25rem; }
+        
+        .action-btn { background: none; border: none; cursor: pointer; font-size: 1.2rem; padding: 0.5rem; margin-left: 0.25rem; transition: color 0.2s; }
+        .cancel-btn { color: var(--danger-color); } .cancel-btn:hover { color: var(--danger-hover); }
+        .edit-btn { font-size: 1rem; color: var(--secondary-color); } .edit-btn:hover { color: var(--primary-color); }
+        .silence-btn { background-color: var(--success-color); color: white; border-radius: 6px; font-size: 0.9rem; font-weight: 500; padding: 0.5rem 1rem; margin-left: 1rem; }
+        .silence-btn:hover { background-color: #218838; }
+
+        #messageBox { text-align: center; padding: 0.75rem; border-radius: 8px; margin-top: 1.5rem; display: none; font-weight: 500; }
+        #messageBox.success { background-color: #d4edda; color: #155724; } #messageBox.error { background-color: #f8d7da; color: #721c24; } #messageBox.info { background-color: #cce5ff; color: #004085; }
+        html[data-theme='dark'] #messageBox.success { background-color: #1c3b23; color: #a7d7b5; } html[data-theme='dark'] #messageBox.error { background-color: #4b1e21; color: #f5c6cb; } html[data-theme='dark'] #messageBox.info { background-color: #1a3047; color: #b8daff; }
+
+        .quick-reminders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.5rem; }
+        .quick-reminder-item { display: flex; align-items: center; justify-content: space-between; background-color: var(--bg-color); border: 1px solid var(--border-color); padding: 0.5rem; border-radius: 6px; }
+        .quick-reminder-btn { flex-grow: 1; text-align: left; background: none; border: none; color: var(--text-color); padding: 0.25rem; }
+        .quick-reminder-actions { display: flex; align-items: center; }
+
+        .collapsible { background-color: transparent; color: var(--subtle-text); cursor: pointer; padding: 1rem 0; width: 100%; border: none; text-align: center; outline: none; font-size: 1rem; font-weight: 500; border-top: 1px solid var(--border-color); margin-top: 1.5rem; }
+        .collapsible:hover { color: var(--text-color); }
+        .collapsible-content { padding: 0; max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out; }
+        .collapsible-content ul { list-style-position: inside; padding-left: 1rem; }
+        .collapsible-content li { margin-bottom: 0.5rem; }
+
+        .switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 28px; }
+        .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--primary-color); }
+        input:checked + .slider:before { transform: translateX(22px); }
+        
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        
+        #focus-quick-add-container { display: none; margin-bottom: 1rem; }
+        body.focus-mode .container { padding: 1rem; }
+        body.focus-mode > .container > *:not(.top-bar):not(#focus-quick-add-container):not(#quick-reminders-container):not(#activeReminderListContainer):not(#messageBox) { display: none; }
+        body.focus-mode #activeReminderListContainer { margin-top: 0; }
+        body.focus-mode #focus-quick-add-container { display: block; }
+        body.focus-mode #quick-reminders-container { margin-top: 1rem; }
+
+
+        #embed-player-container { position: fixed; top: -9999px; left: -9999px; }
+    </style>
+</head>
+<body>
+    <audio id="customAudioPlayer" style="display:none;"></audio>
+    <div id="embed-player-container"></div>
+
+    <div class="container">
+        <div class="top-bar">
+            <h1>Task Reminder</h1>
+            <button id="focusModeToggle" class="preset-btn" title="Focus Mode">👁️</button>
+        </div>
+
+        <div id="focus-quick-add-container">
+             <form id="focusQuickReminderForm" style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                <input type="text" id="focusQuickReminderMessage" placeholder="Quick Add Message" required style="flex: 2 1 120px;">
+                <input type="number" id="focusQuickReminderMinutes" placeholder="Mins" required style="flex: 1 1 60px;">
+                <input type="url" id="focusQuickReminderSoundUrl" placeholder="Sound URL (Optional)" style="flex: 3 1 150px;">
+                <button type="submit" class="button" style="flex: 1 1 80px;">Add</button>
+            </form>
+        </div>
+        
+        <form id="reminderForm">
+            <div class="form-group">
+                <label for="reminderMessage">Reminder Message</label>
+                <input type="text" id="reminderMessage" placeholder="e.g., Take a break" required>
+            </div>
+             <div class="form-group">
+                <label for="customSoundUrl">Custom Sound URL (MP3, SoundCloud)</label>
+                <input type="url" id="customSoundUrl" placeholder="https://example.com/sound.mp3">
+            </div>
+            <div class="form-group">
+                <label for="reminderTime">Time</label>
+                <input type="datetime-local" id="reminderTime" required>
+            </div>
+            <div class="time-presets">
+                <button type="button" class="preset-btn" data-minutes="15">+15m</button>
+                <button type="button" class="preset-btn" data-minutes="30">+30m</button>
+                <button type="button" class="preset-btn" data-minutes="90">+90m</button>
+                <button type="button" class="preset-btn" data-minutes="120">+2h</button>
+                <button type="button" class="preset-btn" data-minutes="240">+4h</button>
+            </div>
+            <button type="submit" class="button">Set Reminder</button>
+        </form>
+
+        <div id="messageBox"></div>
+
+        <div id="quick-reminders-container">
+            <h2>Quick Reminders</h2>
+            <form id="quickReminderForm" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
+                <input type="text" id="quickReminderMessage" placeholder="Message" required style="flex: 2 1 120px;">
+                <input type="number" id="quickReminderMinutes" placeholder="Mins" required style="flex: 1 1 60px;">
+                <input type="url" id="quickReminderSoundUrl" placeholder="Sound URL (Optional)" style="flex: 3 1 150px;">
+                <button type="submit" class="button" id="quickReminderSubmitBtn" style="flex: 1 1 80px;">Add</button>
+            </form>
+            <div id="quickRemindersGrid" class="quick-reminders-grid"></div>
+        </div>
+
+        <div id="activeReminderListContainer" class="reminder-list-container">
+            <ul id="activeReminderList" class="reminder-list"><h2>Active Reminders</h2></ul>
+        </div>
+
+        <div id="completedReminderListContainer" class="reminder-list-container">
+            <ul id="completedReminderList" class="reminder-list"><h2>Completed</h2></ul>
+        </div>
+
+        <button type="button" class="collapsible">Help & Settings</button>
+        <div id="settings-container" class="collapsible-content">
+            <div class="settings-group">
+                <label for="soundSelect">Default Built-in Sound</label>
+                <select id="soundSelect">
+                    <option value="beep">Beep</option>
+                    <option value="chime">Chime</option>
+                    <option value="bell">Bell</option>
+                </select>
+            </div>
+             <div class="settings-group">
+                <label for="defaultSoundUrl">Default Custom Sound URL (Fallback)</label>
+                <input type="url" id="defaultSoundUrl" placeholder="MP3 or SoundCloud Link">
+            </div>
+            <div class="settings-group" style="display: flex; justify-content: space-between; align-items: center;">
+                <label for="themeToggle">Dark Mode</label>
+                <label class="switch">
+                    <input type="checkbox" id="themeToggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="help-section">
+                <h3>How to Use</h3>
+                <ul>
+                    <li><b>Set a Reminder:</b> Fill in a message, time, and an optional sound URL.</li>
+                    <li><b>Custom Sounds:</b> Paste a link from SoundCloud or a direct MP3 file. These will loop.</li>
+                    <li><b>Default Sounds:</b> In settings, you can set a default custom URL as a fallback for reminders without a specific sound.</li>
+                    <li><b>Quick Reminders:</b> Add and edit your own one-click reminders.</li>
+                    <li><b>Focus Mode:</b> Use the quick reminders and add new ones in a minimalist view.</li>
+                    <li><b>Alarm:</b> When a reminder is due, it will play its sound. Click "Silence" to stop it.</li>
+                    <li><b>Persistence:</b> All your reminders and settings are automatically saved.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://w.soundcloud.com/player/api.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const elements = {
+                reminderForm: document.getElementById('reminderForm'),
+                reminderMessageInput: document.getElementById('reminderMessage'),
+                reminderTimeInput: document.getElementById('reminderTime'),
+                customSoundUrlInput: document.getElementById('customSoundUrl'),
+                activeReminderList: document.getElementById('activeReminderList'),
+                completedReminderList: document.getElementById('completedReminderList'),
+                messageBox: document.getElementById('messageBox'),
+                presetButtons: document.querySelectorAll('.preset-btn'),
+                quickReminderForm: document.getElementById('quickReminderForm'),
+                quickReminderMessageInput: document.getElementById('quickReminderMessage'),
+                quickReminderMinutesInput: document.getElementById('quickReminderMinutes'),
+                quickReminderSoundUrlInput: document.getElementById('quickReminderSoundUrl'),
+                quickReminderSubmitBtn: document.getElementById('quickReminderSubmitBtn'),
+                quickRemindersGrid: document.getElementById('quickRemindersGrid'),
+                focusQuickReminderForm: document.getElementById('focusQuickReminderForm'),
+                focusQuickReminderMessageInput: document.getElementById('focusQuickReminderMessage'),
+                focusQuickReminderMinutesInput: document.getElementById('focusQuickReminderMinutes'),
+                focusQuickReminderSoundUrlInput: document.getElementById('focusQuickReminderSoundUrl'),
+                soundSelect: document.getElementById('soundSelect'),
+                defaultSoundUrlInput: document.getElementById('defaultSoundUrl'),
+                themeToggle: document.getElementById('themeToggle'),
+                focusModeToggle: document.getElementById('focusModeToggle'),
+                collapsible: document.querySelector('.collapsible'),
+                customAudioPlayer: document.getElementById('customAudioPlayer'),
+                embedPlayerContainer: document.getElementById('embed-player-container'),
+            };
+
+            let activeReminders = [], completedReminders = [], quickReminders = [];
+            let settings = { theme: 'light', sound: 'beep', defaultSoundUrl: '' };
+            let audioContext, scWidget;
+            let editingQuickReminderIndex = null;
+
+            const soundProfiles = {
+                beep: { type: 'sine', freq: 880 },
+                chime: { type: 'triangle', freq: 1200 },
+                bell: { type: 'square', freq: 600 }
+            };
+
+            function playBuiltInSound() {
+                if (!audioContext) {
+                    try { audioContext = new (window.AudioContext || window.webkitAudioContext)(); }
+                    catch (e) { console.error("Web Audio API is not supported"); return; }
+                }
+                if (audioContext.state === 'suspended') audioContext.resume();
+                
+                const sound = soundProfiles[settings.sound] || soundProfiles.beep;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                oscillator.type = sound.type;
+                oscillator.frequency.setValueAtTime(sound.freq, audioContext.currentTime);
+                gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 1);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.5);
+            }
+
+            function stopAllExternalPlayers() {
+                elements.customAudioPlayer.pause();
+                elements.customAudioPlayer.removeAttribute('src');
+                if (scWidget) {
+                    scWidget.pause();
+                    scWidget = null;
+                }
+                elements.embedPlayerContainer.innerHTML = '';
+            }
+
+            function saveData() {
+                const dataToSave = {
+                    active: activeReminders.map(r => ({ ...r, timeoutId: null, intervalId: null })),
+                    completed: completedReminders,
+                    quick: quickReminders,
+                    settings: settings
+                };
+                localStorage.setItem('taskReminderData', JSON.stringify(dataToSave));
+            }
+
+            function loadData() {
+                const data = JSON.parse(localStorage.getItem('taskReminderData'));
+                if (!data) return;
+                activeReminders = data.active || [];
+                completedReminders = data.completed || [];
+                quickReminders = data.quick || [];
+                settings = data.settings || { theme: 'light', sound: 'beep', defaultSoundUrl: '' };
+                activeReminders.forEach(r => setReminderTimeout(r));
+            }
+
+            function applySettings() {
+                document.documentElement.setAttribute('data-theme', settings.theme);
+                elements.themeToggle.checked = settings.theme === 'dark';
+                elements.soundSelect.value = settings.sound;
+                elements.defaultSoundUrlInput.value = settings.defaultSoundUrl || '';
+            }
+
+            function formatDateForInput(date) {
+                const pad = (num) => num.toString().padStart(2, '0');
+                return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+            }
+
+            function setCurrentTime() {
+                elements.reminderTimeInput.value = formatDateForInput(new Date());
+            }
+
+            function showMessage(text, type) {
+                elements.messageBox.textContent = text;
+                elements.messageBox.className = type;
+                elements.messageBox.style.display = 'block';
+                setTimeout(() => { elements.messageBox.style.display = 'none'; }, 4000);
+            }
+
+            function requestNotificationPermission() {
+                if (!('Notification' in window)) {
+                    showMessage('This browser does not support desktop notifications.', 'error');
+                    return false;
+                }
+                if (Notification.permission === 'default') Notification.requestPermission();
+                return true;
+            }
+
+            function createReminderElement(reminder, isCompleted = false) {
+                const li = document.createElement('li');
+                li.className = `reminder-item ${isCompleted ? 'completed' : ''} ${reminder.ringing ? 'ringing' : ''}`;
+                li.dataset.id = reminder.id;
+                const info = `<div class="info"><p class="message">${reminder.message}</p><p class="time">${new Date(reminder.time).toLocaleString()}</p></div>`;
+                let button;
+                if (reminder.ringing) {
+                    button = `<button class="silence-btn" data-id="${reminder.id}">Silence</button>`;
+                } else {
+                    button = `<button class="action-btn cancel-btn" data-id="${reminder.id}" data-completed="${isCompleted}">&times;</button>`;
+                }
+                li.innerHTML = info + button;
+                return li;
+            }
+            
+            function renderAll() {
+                renderList(elements.activeReminderList, activeReminders, "Active Reminders", false);
+                renderList(elements.completedReminderList, completedReminders, "Completed", true);
+                renderQuickReminders();
+                saveData();
+            }
+
+            function renderList(listElement, items, title, isCompleted) {
+                listElement.innerHTML = `<h2>${title}</h2>`;
+                if (items.length === 0) {
+                    const p = document.createElement('li');
+                    p.textContent = `No ${title.toLowerCase()}.`;
+                    p.style.textAlign = 'center'; p.style.color = 'var(--subtle-text)';
+                    listElement.appendChild(p);
+                } else {
+                    items.forEach(item => listElement.appendChild(createReminderElement(item, isCompleted)));
+                }
+            }
+
+            function renderQuickReminders() {
+                elements.quickRemindersGrid.innerHTML = '';
+                quickReminders.forEach((qr, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'quick-reminder-item';
+                    item.innerHTML = `
+                        <button class="quick-reminder-btn" data-index="${index}">${qr.message} (${qr.minutes}m)</button>
+                        <div class="quick-reminder-actions">
+                            <button class="action-btn edit-btn" data-index="${index}">✏️</button>
+                            <button class="action-btn cancel-btn" data-index="${index}">&times;</button>
+                        </div>
+                    `;
+                    elements.quickRemindersGrid.appendChild(item);
+                });
+            }
+
+            function showNotification(message) {
+                if (Notification.permission === 'granted') {
+                    new Notification('Reminder!', { body: message, icon: 'https://placehold.co/48x48/007bff/ffffff?text=🔔', requireInteraction: true });
+                }
+            }
+            
+            function triggerAlarm(id) {
+                const reminder = activeReminders.find(r => r.id === id);
+                if (!reminder) return;
+                
+                showNotification(reminder.message);
+                reminder.ringing = true;
+                stopAllExternalPlayers();
+
+                const url = reminder.soundUrl || settings.defaultSoundUrl;
+
+                if (url && url.includes('soundcloud.com')) {
+                    const iframe = document.createElement('iframe');
+                    iframe.width = "1"; iframe.height = "1"; iframe.allow = "autoplay";
+                    iframe.src = `https://w.soundcloud.com/player/?url=${url}&auto_play=true&loop=true`;
+                    elements.embedPlayerContainer.appendChild(iframe);
+                    scWidget = SC.Widget(iframe);
+                } else if (url && url.endsWith('.mp3')) {
+                    elements.customAudioPlayer.src = url;
+                    elements.customAudioPlayer.loop = true;
+                    elements.customAudioPlayer.play().catch(e => {
+                        playBuiltInSound();
+                        reminder.intervalId = setInterval(playBuiltInSound, 5000);
+                    });
+                } else {
+                    playBuiltInSound();
+                    reminder.intervalId = setInterval(playBuiltInSound, 5000);
+                }
+                
+                renderAll();
+            }
+
+            function setReminderTimeout(reminder) {
+                const delay = new Date(reminder.time).getTime() - Date.now();
+                if (delay > 0) {
+                    reminder.timeoutId = setTimeout(() => triggerAlarm(reminder.id), delay);
+                } else if (!reminder.ringing) {
+                    triggerAlarm(reminder.id);
+                }
+            }
+            
+            function addReminder(message, time, soundUrl = '') {
+                const id = Date.now();
+                const newReminder = { id, message, time, soundUrl, ringing: false };
+                activeReminders.push(newReminder);
+                activeReminders.sort((a, b) => new Date(a.time) - new Date(b.time));
+                setReminderTimeout(newReminder);
+                renderAll();
+                showMessage('Reminder set!', 'success');
+            }
+
+            function handleQuickReminderSubmit(message, minutes, soundUrl) {
+                if (editingQuickReminderIndex !== null) {
+                    quickReminders[editingQuickReminderIndex] = { message, minutes, soundUrl };
+                    editingQuickReminderIndex = null;
+                    elements.quickReminderSubmitBtn.textContent = 'Add';
+                } else {
+                    quickReminders.push({ message, minutes, soundUrl });
+                }
+                renderAll();
+            }
+
+            elements.reminderForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                addReminder(elements.reminderMessageInput.value, elements.reminderTimeInput.value, elements.customSoundUrlInput.value);
+                elements.reminderForm.reset();
+                setCurrentTime();
+            });
+
+            elements.presetButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const minutesToAdd = parseInt(button.dataset.minutes, 10);
+                    const now = new Date();
+                    now.setMinutes(now.getMinutes() + minutesToAdd);
+                    elements.reminderTimeInput.value = formatDateForInput(now);
+                });
+            });
+
+            document.addEventListener('click', (e) => {
+                const target = e.target;
+                if (target.matches('.silence-btn')) {
+                    const id = parseInt(target.dataset.id);
+                    const index = activeReminders.findIndex(r => r.id === id);
+                    if (index > -1) {
+                        const [reminder] = activeReminders.splice(index, 1);
+                        stopAllExternalPlayers();
+                        clearInterval(reminder.intervalId);
+                        delete reminder.ringing; delete reminder.intervalId;
+                        completedReminders.unshift(reminder);
+                        renderAll();
+                    }
+                }
+                if (target.matches('.cancel-btn')) {
+                    const id = parseInt(target.dataset.id);
+                    if (target.dataset.completed === 'true') {
+                        completedReminders = completedReminders.filter(r => r.id !== id);
+                    } else {
+                        const index = activeReminders.findIndex(r => r.id === id);
+                        if (index > -1) {
+                            clearTimeout(activeReminders[index].timeoutId);
+                            activeReminders.splice(index, 1);
+                        }
+                    }
+                    renderAll();
+                }
+                if (target.matches('.quick-reminder-btn')) {
+                    const qr = quickReminders[parseInt(target.dataset.index)];
+                    const now = new Date();
+                    now.setMinutes(now.getMinutes() + qr.minutes);
+                    addReminder(qr.message, formatDateForInput(now), qr.soundUrl);
+                }
+                if (target.closest('.cancel-btn[data-index]')) {
+                    quickReminders.splice(parseInt(target.closest('.cancel-btn').dataset.index), 1);
+                    renderAll();
+                }
+                if (target.closest('.edit-btn')) {
+                    const index = parseInt(target.closest('.edit-btn').dataset.index);
+                    const qr = quickReminders[index];
+                    elements.quickReminderMessageInput.value = qr.message;
+                    elements.quickReminderMinutesInput.value = qr.minutes;
+                    elements.quickReminderSoundUrlInput.value = qr.soundUrl || '';
+                    elements.quickReminderSubmitBtn.textContent = 'Save';
+                    editingQuickReminderIndex = index;
+                }
+            });
+
+            elements.quickReminderForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const message = elements.quickReminderMessageInput.value;
+                const minutes = parseInt(elements.quickReminderMinutesInput.value);
+                const soundUrl = elements.quickReminderSoundUrlInput.value;
+                if (message && minutes > 0) {
+                    handleQuickReminderSubmit(message, minutes, soundUrl);
+                    elements.quickReminderForm.reset();
+                }
+            });
+
+            elements.focusQuickReminderForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const message = elements.focusQuickReminderMessageInput.value;
+                const minutes = parseInt(elements.focusQuickReminderMinutesInput.value);
+                const soundUrl = elements.focusQuickReminderSoundUrlInput.value;
+                if (message && minutes > 0) {
+                    quickReminders.push({ message, minutes, soundUrl });
+                    renderAll();
+                    showMessage('Quick Reminder Added!', 'success');
+                    elements.focusQuickReminderForm.reset();
+                }
+            });
+
+            elements.themeToggle.addEventListener('change', (e) => {
+                settings.theme = e.target.checked ? 'dark' : 'light';
+                applySettings(); saveData();
+            });
+            
+            elements.defaultSoundUrlInput.addEventListener('change', (e) => {
+                settings.defaultSoundUrl = e.target.value;
+                saveData();
+            });
+
+            elements.soundSelect.addEventListener('change', (e) => {
+                settings.sound = e.target.value;
+                playBuiltInSound(); saveData();
+            });
+            
+            elements.focusModeToggle.addEventListener('click', () => document.body.classList.toggle('focus-mode'));
+
+            elements.collapsible.addEventListener("click", function() {
+                this.classList.toggle("active");
+                var content = this.nextElementSibling;
+                content.style.maxHeight = content.style.maxHeight ? null : content.scrollHeight + "px";
+            });
+
+            loadData();
+            applySettings();
+            renderAll();
+            setCurrentTime();
+            requestNotificationPermission();
+        });
+    </script>
+</body>
+</html>
